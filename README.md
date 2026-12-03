@@ -13,6 +13,7 @@ Files:
 
 - Rotate with drag, zoom with the mouse wheel or trackpad, and pan with right-drag.
 - Use the view presets to isolate the water path, fins, chip stack, or a section cut.
+- Use **Show all** and **Hide all** to reset or clear the part layers quickly during a demonstration; the live counter reports how many part groups are visible.
 - **Reset current view** restores the active preset after manual rotation or zooming.
 - **Save view as PNG** downloads the current 3D assembly view for notes or reports.
 - **Copy view link** creates a shareable URL that opens the selected preset directly.

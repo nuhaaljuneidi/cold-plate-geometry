@@ -79,6 +79,9 @@ button[aria-pressed="true"]{background:var(--copper);border-color:var(--copper);
 button:focus-visible,input:focus-visible{outline:2px solid var(--water);outline-offset:2px}
 .parts{display:grid;gap:4px}
 .parts label{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.parts-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.parts-actions button{text-align:center}
+.part-status{color:var(--muted);font:12px/1.4 var(--mono)}
 .sw{width:12px;height:12px;border-radius:2px;flex:none;border:1px solid rgba(0,0,0,.2)}
 .slider{display:grid;gap:4px;font-size:13px}
 .slider input{width:100%;accent-color:var(--copper)}
@@ -213,7 +216,12 @@ footer{color:var(--muted);font-size:13px}
         </div>
         <div style="display:grid;gap:8px">
           <h3>Parts</h3>
+          <div class="parts-actions" role="group" aria-label="Part visibility">
+            <button id="parts-show-all" type="button">Show all</button>
+            <button id="parts-hide-all" type="button">Hide all</button>
+          </div>
           <div class="parts" id="parts"></div>
+          <p class="part-status" id="part-status" aria-live="polite">Part controls load with the model.</p>
         </div>
         <div class="slider">
           <label for="explode">Explode</label>
@@ -648,11 +656,18 @@ function partGeometry(meta,buf,p){
     const box=document.getElementById("parts");
     GROUPS.forEach(g=>{ if(!meshes[g.id].length) return;
       const l=document.createElement("label"); const c=document.createElement("input"); c.type="checkbox"; c.id="p-"+g.id; c.checked=true;
-      c.addEventListener("change",()=>meshes[g.id].forEach(m=>m.visible=c.checked));
+      c.addEventListener("change",()=>{meshes[g.id].forEach(m=>m.visible=c.checked);updatePartStatus();});
       const s=document.createElement("span"); s.className="sw"; s.style.background=g.color;
       l.append(c,s,document.createTextNode(g.label)); box.appendChild(l); });
   }
-  function show(ids){ GROUPS.forEach(g=>{const on=ids.includes(g.id);meshes[g.id].forEach(m=>m.visible=on);const c=document.getElementById("p-"+g.id);if(c)c.checked=on;}); }
+  function updatePartStatus(){
+    const available=GROUPS.filter(g=>meshes[g.id].length), visible=available.filter(g=>meshes[g.id].some(m=>m.visible));
+    const text=visible.length===0?"All part groups hidden.":visible.length===available.length?`All ${available.length} part groups visible.`:`${visible.length} of ${available.length} part groups visible.`;
+    document.getElementById("part-status").textContent=text;
+  }
+  function show(ids){ GROUPS.forEach(g=>{const on=ids.includes(g.id);meshes[g.id].forEach(m=>m.visible=on);const c=document.getElementById("p-"+g.id);if(c)c.checked=on;});updatePartStatus(); }
+  document.getElementById("parts-show-all").addEventListener("click",()=>show(GROUPS.map(g=>g.id)));
+  document.getElementById("parts-hide-all").addEventListener("click",()=>show([]));
   function applyExplode(){ GROUPS.forEach(g=>meshes[g.id].forEach(m=>m.position.y=g.lift*explode)); }
   const cutIn=document.getElementById("cut"), cutLbl=document.getElementById("cutlbl");
   function applyCut(){

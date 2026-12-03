@@ -33,6 +33,15 @@ test("share, reset, and image-export controls are present", () => {
   assert.match(html, /searchParams\.get\("view"\)/);
 });
 
+test("part visibility controls and live status are present", () => {
+  for (const id of ["parts-show-all", "parts-hide-all", "part-status"]) {
+    assert.match(html, new RegExp(`id="${id}"`));
+  }
+  assert.match(html, /function updatePartStatus\(\)/);
+  assert.match(html, /show\(GROUPS\.map\(g=>g\.id\)\)/);
+  assert.match(html, /show\(\[\]\)/);
+});
+
 test("page contains no AI co-author attribution", () => {
   assert.doesNotMatch(html, /Claude|Anthropic|Co-Authored-By/i);
 });
