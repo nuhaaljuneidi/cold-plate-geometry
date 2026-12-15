@@ -81,3 +81,22 @@ test("geometry payload size matches its metadata", () => {
   const expectedBytes = (parts.nverts * 3 + parts.nidx) * Float32Array.BYTES_PER_ELEMENT;
   assert.equal(decoded.byteLength, expectedBytes);
 });
+
+test("each mesh has finite coordinates and valid local triangle indices", () => {
+  const data = Buffer.from(geometryBase64, "base64");
+  const indexOffset = parts.nverts * 12;
+  for (const part of parts.parts) {
+    assert.equal(part.icount % 3, 0, `${part.name}: incomplete triangle`);
+    for (let i = part.vstart * 3; i < (part.vstart + part.vcount) * 3; i++) {
+      if (!Number.isFinite(data.readFloatLE(i * 4))) {
+        assert.fail(`${part.name}: non-finite coordinate at component ${i}`);
+      }
+    }
+    for (let i = part.istart; i < part.istart + part.icount; i++) {
+      const vertex = data.readUInt32LE(indexOffset + i * 4);
+      if (vertex >= part.vcount) {
+        assert.fail(`${part.name}: index ${i} references vertex ${vertex} outside the mesh`);
+      }
+    }
+  }
+});
