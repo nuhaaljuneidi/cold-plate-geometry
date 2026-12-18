@@ -100,3 +100,24 @@ test("each mesh has finite coordinates and valid local triangle indices", () => 
     }
   }
 });
+
+test("reduced motion pauses flow and allows explicit playback", () => {
+  const setup = html.match(/function setPlaying\(active\)[\s\S]*?\n  \}\);/)[0];
+  for (const matches of [true, false]) {
+    const pb = { addEventListener(type, fn) { this[type] = fn; } };
+    const motion = { matches, addEventListener: pb.addEventListener };
+    const playing = new Function("pb", "motion",
+      "let playing=false, tween=1; " + setup + " return () => playing;")(pb, motion);
+    assert.equal(playing(), !matches);
+    assert.equal(pb.textContent, matches ? "Play" : "Pause");
+    motion.matches = true;
+    motion.change();
+    assert.equal(playing(), false);
+    pb.click();
+    assert.equal(playing(), true);
+    assert.equal(pb.textContent, "Pause");
+    pb.click();
+    assert.equal(playing(), false);
+  }
+  assert.match(html, /if\(playing\) clock\+=dt/);
+});
