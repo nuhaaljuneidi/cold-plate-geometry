@@ -480,10 +480,25 @@ const UNLOCKED = new Promise(resolve=>{
 });
 
 /* ---------- shared geometry load ---------- */
-const GEO = (window.THREE ? UNLOCKED.then(()=>Promise.all([
-  fetch("parts.json").then(r=>r.json()),
-  fetch("geometry.b64.txt").then(r=>r.text()).then(t=>{const s=atob(t.trim()),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;})
-])) : Promise.reject(new Error("3D library failed to load")));
+async function fetchAsset(path){
+  const response=await fetch(path);
+  if(!response.ok) throw new Error(path+" returned HTTP "+response.status);
+  return response;
+}
+async function loadGeometry(){
+  const [meta,text]=await Promise.all([
+    fetchAsset("parts.json").then(r=>r.json()),
+    fetchAsset("geometry.b64.txt").then(r=>r.text())
+  ]);
+  const bytes=atob(text.trim());
+  if(bytes.length!==4*(3*meta.nverts+meta.nidx)){
+    throw new Error("geometry.b64.txt size does not match parts.json. Reload the page.");
+  }
+  const data=new Uint8Array(bytes.length);
+  for(let i=0;i<bytes.length;i++) data[i]=bytes.charCodeAt(i);
+  return [meta,data.buffer];
+}
+const GEO = window.THREE ? UNLOCKED.then(loadGeometry) : Promise.reject(new Error("3D library failed to load"));
 function partGeometry(meta,buf,p){
   const pos=new Float32Array(buf,0,meta.nverts*3), idx=new Uint32Array(buf,meta.nverts*12,meta.nidx);
   const geo=new THREE.BufferGeometry();

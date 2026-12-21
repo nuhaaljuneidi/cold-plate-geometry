@@ -121,3 +121,20 @@ test("reduced motion pauses flow and allows explicit playback", () => {
   }
   assert.match(html, /if\(playing\) clock\+=dt/);
 });
+
+test("geometry loader reports missing assets and rejects partial downloads", async () => {
+  const source = html.match(/async function fetchAsset[\s\S]*?(?=const GEO =)/)[0];
+  const load = new Function("fetch", source + " return loadGeometry();");
+  const meta = { nverts: 3, nidx: 3 };
+  const mock = (missing, size = 48) => path => ({
+    ok: path !== missing, status: path === missing ? 404 : 200,
+    json: () => meta, text: () => Buffer.alloc(size).toString("base64")
+  });
+  for (const path of ["parts.json", "geometry.b64.txt"]) {
+    await assert.rejects(load(mock(path)), { message: path + " returned HTTP 404" });
+  }
+  await assert.rejects(load(mock(null, 44)), /size does not match/);
+  const [metadata, buffer] = await load(mock(null));
+  assert.equal(metadata, meta);
+  assert.equal(buffer.byteLength, 48);
+});
