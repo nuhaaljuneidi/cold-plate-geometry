@@ -138,3 +138,38 @@ test("geometry loader reports missing assets and rejects partial downloads", asy
   assert.equal(metadata, meta);
   assert.equal(buffer.byteLength, 48);
 });
+
+test("shared links accept only defined presets", () => {
+  const source = html.slice(html.indexOf("function validView"), html.indexOf("function setView("));
+  const validate = new Function("VIEW_INFO", source + " return validView;")(
+    Object.fromEntries(viewIds.map(id => [id, {}]))
+  );
+  for (const id of viewIds) assert.equal(validate(id), id);
+  for (const id of [null, "", "unknown", "constructor", "__proto__", "toString"]) {
+    assert.equal(validate(id), "all");
+  }
+});
+
+test("switching views discards late clipboard feedback and preserves teaching notes", async () => {
+  const source = html.slice(html.indexOf("let copyRequest="), html.indexOf('document.addEventListener("keydown"'));
+  const message = { textContent: "" };
+  const button = { addEventListener(type, handler) { this[type] = handler; } };
+  const document = { getElementById: id => ({ "copy-status": message, "copy-view": button })[id] };
+  let finish;
+  const clipboard = { writeText: () => new Promise(resolve => { finish = resolve; }) };
+  const clear = new Function("document", "navigator", "window", "location", "VIEW_INFO", "currentView",
+    source + " return clearCopyStatus;")(document, { clipboard }, { isSecureContext: true },
+    { href: "https://example.org/?view=fins" }, { fins: { label: "Fins" } }, "fins");
+  assert.match(html, /function setView\(v\)\{\s*v=validView\(v\);\s*clearCopyStatus\(\)/);
+  const pending = button.click();
+  clear();
+  finish();
+  await pending;
+  assert.equal(message.textContent, "");
+  const next = button.click();
+  finish();
+  await next;
+  assert.equal(message.textContent, "Link copied for Fins.");
+  clear();
+  assert.equal(message.textContent, "");
+});

@@ -212,6 +212,7 @@ footer{color:var(--muted);font-size:13px}
             <button id="save-view" type="button">Save view as PNG</button>
             <button id="copy-view" type="button">Copy view link</button>
           </div>
+          <div id="copy-status" role="status"></div>
           <p class="view-note" id="view-note" aria-live="polite"></p>
         </div>
         <div style="display:grid;gap:8px">
@@ -679,7 +680,7 @@ function partGeometry(meta,buf,p){
       const m=new THREE.Mesh(flat,mat); m.userData.group=g; m.renderOrder=g.opacity<1?2:1; scene.add(m); meshes[g.id].push(m);
     });
     const requested=new URL(location.href).searchParams.get("view");
-    buildToggles(); setView(VIEW_INFO[requested]?requested:"all"); status.hidden=true;
+    buildToggles(); setView(requested); status.hidden=true;
   }).catch(e=>{status.textContent="Could not load geometry ("+e.message+")";});
 
   function buildToggles(){
@@ -711,8 +712,12 @@ function partGeometry(meta,buf,p){
   cutIn.addEventListener("input",()=>{ if(cutMode==="off") setCut("z"); else applyCut(); });
   const exIn=document.getElementById("explode"); exIn.addEventListener("input",()=>{explode=+exIn.value;applyExplode();});
   function camTo(p,t){ cam.position.set(...p); controls.target.set(...t); controls.update(); }
+  function validView(value){
+    return Object.prototype.hasOwnProperty.call(VIEW_INFO,value)?value:"all";
+  }
   function setView(v){
-    if(!VIEW_INFO[v]) v="all";
+    v=validView(v);
+    clearCopyStatus();
     currentView=v;
     document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===v));
     const all=GROUPS.map(g=>g.id);
@@ -739,18 +744,38 @@ function partGeometry(meta,buf,p){
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     },"image/png");
   });
+  let copyRequest=0, copyTimer;
+  function clearCopyStatus(){
+    copyRequest++;
+    clearTimeout(copyTimer);
+    document.getElementById("copy-status").textContent="";
+  }
   document.getElementById("copy-view").addEventListener("click",async()=>{
-    const button=document.getElementById("copy-view"), note=document.getElementById("view-note"), info=VIEW_INFO[currentView];
+    clearCopyStatus();
+    const request=copyRequest, message=document.getElementById("copy-status");
+    const url=location.href, label=VIEW_INFO[currentView].label;
     try{
-      if(navigator.clipboard&&window.isSecureContext) await navigator.clipboard.writeText(location.href);
+      if(navigator.clipboard&&window.isSecureContext) await navigator.clipboard.writeText(url);
       else{
-        const input=document.createElement("input");input.value=location.href;input.style.position="fixed";input.style.opacity="0";
-        document.body.appendChild(input);input.select();const copied=document.execCommand("copy");input.remove();
-        if(!copied) throw new Error("Copy command was rejected");
+        const input=document.createElement("input");
+        input.value=url;
+        input.style.position="fixed";
+        input.style.opacity="0";
+        document.body.appendChild(input);
+        try{
+          input.select();
+          if(!document.execCommand("copy")) throw new Error("Copy command was rejected");
+        }finally{
+          input.remove();
+          document.getElementById("copy-view").focus();
+        }
       }
-      button.textContent="Link copied";note.textContent=`Link copied for the ${info.label.toLowerCase()} view.`;
-      setTimeout(()=>{button.textContent="Copy view link";note.innerHTML=`<strong>${info.label}</strong><br>${info.note}`;},1800);
-    }catch(e){note.textContent="The link could not be copied. Copy it from the browser address bar.";}
+      if(request!==copyRequest) return;
+      message.textContent="Link copied for "+label+".";
+      copyTimer=setTimeout(clearCopyStatus,1800);
+    }catch(e){
+      if(request===copyRequest) message.textContent="Copy the link from the browser address bar.";
+    }
   });
   document.addEventListener("keydown",event=>{
     if(!document.getElementById("gate").hidden||event.altKey||event.ctrlKey||event.metaKey) return;
