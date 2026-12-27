@@ -173,3 +173,42 @@ test("switching views discards late clipboard feedback and preserves teaching no
   clear();
   assert.equal(message.textContent, "");
 });
+
+test("tour camera reaches the same intermediate position and endpoint across frame rates", () => {
+  const source = html.match(/function advanceCamera\(dt\)\{[\s\S]*?\n  \}/)[0];
+  for (const fps of [24, 60, 120]) {
+    const vector = () => ({ lerpVectors(a, b, t) { this.value = a + (b-a)*t; } });
+    const position = vector(), target = vector();
+    const advance = new Function("cam", "controls", "camStart", "camGoal",
+      "let tween=0;" + source + " return advanceCamera;")(
+      { position }, { target }, { p: 2, t: 8 }, { p: 10, t: 0 });
+    for (let frame=0; frame<fps/3; frame++) advance(1/fps);
+    assert.ok(Math.abs(position.value - 8.272) < 1e-9);
+    for (let frame=0; frame<fps; frame++) advance(1/fps);
+    assert.equal(position.value, 10);
+    assert.equal(target.value, 0);
+  }
+});
+
+test("paused water renders initially and refreshes highlights only on step changes", () => {
+  const source = html.match(/let renderedStep=-1;[\s\S]*?\n  \}/)[0];
+  const attributes = { position: {}, color: {} };
+  let calls = 0;
+  const update = new Function("pg", "place", "drops",
+    "let playing, step, clock=0, N=drops.length;" + source +
+    " return (active, k) => { playing=active; step=k; updateParticles(); };")(
+    { attributes }, () => calls++, [1, 2]);
+  update(false, 0);
+  assert.equal(calls, 2);
+  attributes.position.needsUpdate = attributes.color.needsUpdate = false;
+  for (let i=0; i<60; i++) update(false, 0);
+  assert.equal(calls, 2);
+  assert.equal(attributes.position.needsUpdate, false);
+  assert.equal(attributes.color.needsUpdate, false);
+  update(false, 4);
+  assert.equal(attributes.color.needsUpdate, true);
+  assert.equal(calls, 4);
+  update(true, 4);
+  update(true, 4);
+  assert.equal(calls, 8);
+});

@@ -567,12 +567,22 @@ function partGeometry(meta,buf,p){
   const COLD=new THREE.Color("#1e7bff"), HOT=new THREE.Color("#ff6a13"), DIM=new THREE.Color("#9aa6b2"), tmp=new THREE.Color();
 
   let step=0, playing=false, clock=0, last=performance.now();
-  const camGoal={p:new THREE.Vector3(),t:new THREE.Vector3()}; let tween=0;
+  const camGoal={p:new THREE.Vector3(),t:new THREE.Vector3()}; let tween=1;
+  const camStart={p:new THREE.Vector3(),t:new THREE.Vector3()};
+  controls.addEventListener("start",()=>{tween=1;});
+  function advanceCamera(dt){
+    if(tween>=1) return;
+    tween=Math.min(1,tween+dt*1.2);
+    const progress=1-Math.pow(1-tween,3);
+    cam.position.lerpVectors(camStart.p,camGoal.p,progress);
+    controls.target.lerpVectors(camStart.t,camGoal.t,progress);
+  }
   const motion=matchMedia("(prefers-reduced-motion: reduce)");
   function setStep(k){
     step=(k+7)%7;
     document.querySelectorAll("[data-step]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.step===step));
     const S=STEPS[step]; document.getElementById("caption").innerHTML=`<b>${S.t}</b>${S.d}`;
+    camStart.p.copy(cam.position); camStart.t.copy(controls.target);
     camGoal.p.set(...S.cam); camGoal.t.set(...S.tgt); tween=motion.matches?1:0;
     if(motion.matches){cam.position.copy(camGoal.p);controls.target.copy(camGoal.t);}
   }
@@ -597,6 +607,14 @@ function partGeometry(meta,buf,p){
     }
   });
 
+  let renderedStep=-1;
+  function updateParticles(){
+    if(!playing && renderedStep===step) return;
+    for(let i=0;i<N;i++) place(i,drops[i],clock);
+    pg.attributes.position.needsUpdate=true;
+    pg.attributes.color.needsUpdate=true;
+    renderedStep=step;
+  }
   function place(i,d,tt){
     let t=(tt+d.phase)%d.total, g=d.segs[0];
     for(g of d.segs){ if(t<=g.T) break; t-=g.T; }
@@ -616,15 +634,13 @@ function partGeometry(meta,buf,p){
     });
     status.hidden=true;
   }).catch(e=>{status.textContent="Could not load geometry ("+e.message+")";});
-  setStep(0); cam.position.set(...STEPS[0].cam); controls.target.set(...STEPS[0].tgt);
+  setStep(0); tween=1; cam.position.set(...STEPS[0].cam); controls.target.set(...STEPS[0].tgt);
   (function loop(now){
     requestAnimationFrame(loop);
     const dt=Math.min(.05,(now-last)/1000); last=now;
     if(playing) clock+=dt;
-    if(tween<1){ tween=Math.min(1,tween+dt*1.2); const e=1-Math.pow(1-tween,3);
-      cam.position.lerp(camGoal.p,e*.25); controls.target.lerp(camGoal.t,e*.25); }
-    for(let i=0;i<N;i++) place(i,drops[i],clock);
-    pg.attributes.position.needsUpdate=true; pg.attributes.color.needsUpdate=true;
+    advanceCamera(dt);
+    updateParticles();
     controls.update(); renderer.render(scene,cam);
   })(performance.now());
 })();
