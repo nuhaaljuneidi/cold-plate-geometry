@@ -173,3 +173,19 @@ test("switching views discards late clipboard feedback and preserves teaching no
   clear();
   assert.equal(message.textContent, "");
 });
+
+test("tour camera reaches the same intermediate position and endpoint across frame rates", () => {
+  const source = html.match(/function advanceCamera\(dt\)\{[\s\S]*?\n  \}/)[0];
+  for (const fps of [24, 60, 120]) {
+    const vector = () => ({ lerpVectors(a, b, t) { this.value = a + (b-a)*t; } });
+    const position = vector(), target = vector();
+    const advance = new Function("cam", "controls", "camStart", "camGoal",
+      "let tween=0;" + source + " return advanceCamera;")(
+      { position }, { target }, { p: 2, t: 8 }, { p: 10, t: 0 });
+    for (let frame=0; frame<fps/3; frame++) advance(1/fps);
+    assert.ok(Math.abs(position.value - 8.272) < 1e-9);
+    for (let frame=0; frame<fps; frame++) advance(1/fps);
+    assert.equal(position.value, 10);
+    assert.equal(target.value, 0);
+  }
+});
