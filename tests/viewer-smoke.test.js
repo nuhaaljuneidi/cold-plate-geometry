@@ -189,3 +189,26 @@ test("tour camera reaches the same intermediate position and endpoint across fra
     assert.equal(target.value, 0);
   }
 });
+
+test("paused water renders initially and refreshes highlights only on step changes", () => {
+  const source = html.match(/let renderedStep=-1;[\s\S]*?\n  \}/)[0];
+  const attributes = { position: {}, color: {} };
+  let calls = 0;
+  const update = new Function("pg", "place", "drops",
+    "let playing, step, clock=0, N=drops.length;" + source +
+    " return (active, k) => { playing=active; step=k; updateParticles(); };")(
+    { attributes }, () => calls++, [1, 2]);
+  update(false, 0);
+  assert.equal(calls, 2);
+  attributes.position.needsUpdate = attributes.color.needsUpdate = false;
+  for (let i=0; i<60; i++) update(false, 0);
+  assert.equal(calls, 2);
+  assert.equal(attributes.position.needsUpdate, false);
+  assert.equal(attributes.color.needsUpdate, false);
+  update(false, 4);
+  assert.equal(attributes.color.needsUpdate, true);
+  assert.equal(calls, 4);
+  update(true, 4);
+  update(true, 4);
+  assert.equal(calls, 8);
+});

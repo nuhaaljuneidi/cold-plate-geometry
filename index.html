@@ -607,6 +607,14 @@ function partGeometry(meta,buf,p){
     }
   });
 
+  let renderedStep=-1;
+  function updateParticles(){
+    if(!playing && renderedStep===step) return;
+    for(let i=0;i<N;i++) place(i,drops[i],clock);
+    pg.attributes.position.needsUpdate=true;
+    pg.attributes.color.needsUpdate=true;
+    renderedStep=step;
+  }
   function place(i,d,tt){
     let t=(tt+d.phase)%d.total, g=d.segs[0];
     for(g of d.segs){ if(t<=g.T) break; t-=g.T; }
@@ -632,8 +640,7 @@ function partGeometry(meta,buf,p){
     const dt=Math.min(.05,(now-last)/1000); last=now;
     if(playing) clock+=dt;
     advanceCamera(dt);
-    for(let i=0;i<N;i++) place(i,drops[i],clock);
-    pg.attributes.position.needsUpdate=true; pg.attributes.color.needsUpdate=true;
+    updateParticles();
     controls.update(); renderer.render(scene,cam);
   })(performance.now());
 })();
