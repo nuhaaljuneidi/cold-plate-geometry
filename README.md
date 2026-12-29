@@ -16,7 +16,7 @@ Files:
 - Use **Show all** and **Hide all** to reset or clear the part layers quickly during a demonstration; the live counter reports how many part groups are visible.
 - **Reset current view** restores the active preset after manual rotation or zooming.
 - **Save view as PNG** downloads the current 3D assembly view for notes or reports.
-- **Copy view link** creates a shareable URL that opens the selected preset directly.
+- **Copy view link** saves the preset, visible part groups, cut direction and position, and layer spacing. The link opens at the preset camera angle. Use **Reset current view** to return to the preset defaults.
 - Number keys `1` through `6` switch between the six view presets when the email gate is closed.
 - The light/dark appearance switch is remembered on the current device.
 
