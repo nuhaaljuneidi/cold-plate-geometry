@@ -30,7 +30,7 @@ test("share, reset, and image-export controls are present", () => {
     assert.match(html, new RegExp(`id="${id}"`));
   }
   assert.match(html, /searchParams\.set\("view",v\)/);
-  assert.match(html, /searchParams\.get\("view"\)/);
+  assert.match(html, /setView\(params\.get\("view"\)\);\s*restoreSettings\(params\)/);
 });
 
 test("part visibility controls and live status are present", () => {
@@ -158,7 +158,7 @@ test("switching views discards late clipboard feedback and preserves teaching no
   let finish;
   const clipboard = { writeText: () => new Promise(resolve => { finish = resolve; }) };
   const clear = new Function("document", "navigator", "window", "location", "VIEW_INFO", "currentView",
-    source + " return clearCopyStatus;")(document, { clipboard }, { isSecureContext: true },
+    "const copyUrl=()=>location.href;" + source + " return clearCopyStatus;")(document, { clipboard }, { isSecureContext: true },
     { href: "https://example.org/?view=fins" }, { fins: { label: "Fins" } }, "fins");
   assert.match(html, /function setView\(v\)\{\s*v=validView\(v\);\s*clearCopyStatus\(\)/);
   const pending = button.click();
@@ -211,4 +211,30 @@ test("paused water renders initially and refreshes highlights only on step chang
   update(true, 4);
   update(true, 4);
   assert.equal(calls, 8);
+});
+
+test("shared settings round-trip and malformed values leave preset defaults intact", () => {
+  const source = html.slice(html.indexOf("function sharedViewUrl"), html.indexOf("function copyUrl"));
+  const state = {};
+  const { sharedViewUrl, restoreSettings } = new Function("state", `
+    const GROUPS=[{id:"water"},{id:"gpu"}];
+    const cutIn={min:-45,max:45}, exIn={min:0,max:12};
+    let explode;
+    function show(ids){ state.ids=ids; }
+    function setCut(mode,pos){ state.cut=[mode,pos]; }
+    function applyExplode(){ state.spacing=explode; }
+    ${source}
+    return {sharedViewUrl,restoreSettings};
+  `)(state);
+  const original = "https://example.org/?view=fins#assembly";
+  restoreSettings(new URL(original).searchParams);
+  restoreSettings(new URLSearchParams("parts=unknown&cut=x&offset=99&spacing=-1"));
+  assert.deepEqual(state, {});
+  const url = new URL(sharedViewUrl(original, ["water","gpu"], "x", -4.25, 3.2));
+  assert.equal(url.searchParams.get("view"), "fins");
+  assert.equal(url.hash, "#assembly");
+  restoreSettings(url.searchParams);
+  assert.deepEqual(state, { ids:["water","gpu"], cut:["x",-4.25], spacing:3.2 });
+  restoreSettings(new URL(sharedViewUrl(original, [], "off", 0, 0)).searchParams);
+  assert.deepEqual(state, { ids:[], cut:["off",0], spacing:0 });
 });
